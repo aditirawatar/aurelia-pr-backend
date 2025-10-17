@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 Int               @id @default(autoincrement())
+  email              String            @unique
+  role               String            @default("user")
+  created_at         DateTime          @default(now())
+  password_hash      String
+  payment_details    Json?
+  subscription_end   DateTime?
+  subscription_start DateTime?
+  subscription_tier  String?           @default("starter")
+  monitoring_alerts  MonitoringAlert[]
+  press_releases     PressRelease[]
+
+  // Soft delete
+
+  is_deleted Boolean   @default(false)
+  deleted_at DateTime?
+
+  activities UserActivity[] // Add this relation
+  auditLogs  AuditLog[] // Add this relation
+
+  @@index([is_deleted], name: "user_is_deleted_idx")
+  @@index([email], name: "user_email_idx")
+  @@index([created_at], name: "user_created_at_idx")
+  @@index([subscription_tier], name: "user_subscription_tier_idx")
+}
+
+model SubscriptionFeature {
+  id          Int     @id @default(autoincrement())
+  tier        String
+  featureName String
+  description String?
+  limits      Json?
+
+  is_deleted Boolean   @default(false)
+  deleted_at DateTime?
+
+  @@unique([tier, featureName])
+  @@index([is_deleted], name: "subscription_features_is_deleted_idx")
+  @@index([tier]) // Faster plan-based filtering
+  @@map("subscription_features")
+}
+
+model PressRelease {
+  id                  Int      @id @default(autoincrement())
+  title               String
+  content             String
+  generated_at        DateTime @default(now())
+  journalist_contacts Json?
+  status              String   @default("draft")
+  version             Int      @default(1)
+  userId              Int
+  user                User     @relation(fields: [userId], references: [id])
+
+  is_deleted Boolean   @default(false)
+  deleted_at DateTime?
+
+  @@index([is_deleted], name: "press_release_is_deleted_idx")
+  @@index([userId], name: "press_release_user_id_idx")
+  @@index([status], name: "press_release_status_idx")
+  @@index([generated_at], name: "press_release_generated_at_idx")
+}
+
+model MonitoringAlert {
+  id              Int       @id @default(autoincrement())
+  keyword         String
+  platform        String
+  mention_count   Int       @default(0)
+  sentiment_score Float?
+  last_alert      DateTime?
+  alert_config    Json
+  userId          Int
+  user            User      @relation(fields: [userId], references: [id])
+
+  is_deleted Boolean   @default(false)
+  deleted_at DateTime?
+
+  @@index([is_deleted], name: "monitoring_alert_is_deleted_idx")
+  @@index([userId], name: "monitoring_alert_user_id_idx")
+  @@index([keyword], name: "monitoring_alert_keyword_idx")
+  @@index([last_alert], name: "monitoring_alert_last_alert_idx")
+  @@index([platform, keyword], name: "monitoring_alert_platform_keyword_idx")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  action     String
+  entityId   Int
+  entityType String
+  details    Json?
+  userId     Int?
+  user       User?    @relation(fields: [userId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@index([entityId, entityType], name: "audit_log_entity_idx")
+  @@index([createdAt], name: "audit_log_created_at_idx")
+  @@map("audit_logs") // Added for consistent naming
+}
+
+model UserActivity {
+  id        Int      @id @default(autoincrement())
+  type      String
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId], name: "user_activity_user_idx")
+  @@index([createdAt], name: "user_activity_created_at_idx")
+  @@map("user_activities") // Added for consistent naming
+}

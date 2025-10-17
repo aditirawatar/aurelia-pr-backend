@@ -1,0 +1,17 @@
+name: Check Database Migrations
+
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  check-migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: Check Migration Consistency
+        run: npx prisma migrate diff --from-schema-datasource --to-schema-datamodel prisma/schema.prisma --exit-code
